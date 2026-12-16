@@ -145,7 +145,7 @@ PAYLOAD_DEFAULTS = {
 MAX_PAYLOAD_PROPERTIES = 10
 
 
-def get_payload(name, version, args):
+def get_payload(name, version, args, install_ska_helpers=True):
     payload = {
         "package": name,
         "tag": version,
@@ -157,7 +157,7 @@ def get_payload(name, version, args):
         "channel_in": args.channel,
         "channel_out": args.channel,
         "skare3_branch": args.skare3_branch,
-        "install_ska_helpers": name not in BOOTSTRAP_PACKAGES,
+        "install_ska_helpers": install_ska_helpers and name not in BOOTSTRAP_PACKAGES,
     }
     payload = {
         key: value
@@ -172,8 +172,8 @@ def get_payload(name, version, args):
     return payload
 
 
-def dispatch_build(repo, name, version, args):
-    payload = get_payload(name, version, args)
+def dispatch_build(repo, name, version, args, install_ska_helpers=True):
+    payload = get_payload(name, version, args, install_ska_helpers)
     if args.dry_run:
         print(f"  would dispatch: {payload}")
         return
@@ -190,9 +190,8 @@ def main():
         sys.exit("GITHUB_API_TOKEN environment variable is not defined")
 
     pinned = get_pinned_packages(args.meta or ["ska3-flight", "ska3-aca"])
-    for extra in args.extra:
-        name, version = [part.strip() for part in extra.split("==")]
-        pinned[name] = version
+    extras = dict(extra.split("==") for extra in args.extra)
+    pinned.update(extras)
     if args.package:
         pinned = {name: pinned[name] for name in args.package}
     if args.bootstrap_only:
@@ -213,7 +212,8 @@ def main():
             status[name] = "in channel"
             continue
         print(f"{name} {version}")
-        dispatch_build(repo, name, version, args)
+        # packages given with --extra are not Ska packages and do not need ska_helpers/testr
+        dispatch_build(repo, name, version, args, install_ska_helpers=name not in extras)
         status[name] = "would dispatch" if args.dry_run else "dispatched"
 
     print()
