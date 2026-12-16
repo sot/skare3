@@ -72,22 +72,49 @@ def get_parser():
     return parser
 
 
+def get_recipe_name(name):
+    """Name of the pkg_defs directory of a package (e.g. quaternion -> Quaternion).
+
+    Conda package names are lower case but some recipe directories are not, and the directory
+    name is what the build workflow needs (Linux file systems are case-sensitive). The names come
+    from git, because on a case-insensitive file system the checkout can differ in case.
+    """
+    cmd = ["git", "ls-tree", "--name-only", "HEAD", "pkg_defs/"]
+    output = subprocess.run(cmd, cwd=PKG_DEFS.parent, capture_output=True, text=True, check=True)
+    recipes = {Path(line).name.lower(): Path(line).name for line in output.stdout.split()}
+    return recipes.get(name.lower())
+
+
 def is_arch_specific(name):
     """A recipe without ``noarch: python`` is built on every platform."""
-    meta = (PKG_DEFS / name / "meta.yaml").read_text()
+    meta = (PKG_DEFS / get_recipe_name(name) / "meta.yaml").read_text()
     return "noarch: python" not in meta
 
 
-def get_pinned_packages(meta_packages):
+def get_repositories():
+    """dict of package name -> repository ("owner/name")."""
+    return {p["package"]: p["repository"] for p in packages.get_package_list() if p["package"]}
+
+
+def get_tag(repository, version):
+    """Git tag of a version, which can have a "v" prefix (e.g. backstop_history v3.2.1)."""
+    if repository is None:
+        return version
+    releases = packages.get_repository_info(repository)["release_info"]
+    for release in releases:
+        tag = release.get("release_tag", "")
+        if tag.lstrip("vV") == version:
+            return tag
+    return version
+
+
+def get_pinned_packages(meta_packages, repositories):
     """Ska packages in the run requirements of the given meta-packages, with their versions.
 
     Unpinned requirements (the non-FSDS packages in ska3-aca) get the repository's last tag.
 
     :return: dict of package name -> version
     """
-    repositories = {
-        p["package"]: p["repository"] for p in packages.get_package_list() if p["package"]
-    }
     pinned = {}
     for meta_package in meta_packages:
         with open(PKG_DEFS / meta_package / "meta.yaml") as fh:
@@ -96,11 +123,11 @@ def get_pinned_packages(meta_packages):
             name, _, version = [s.strip() for s in requirement.partition("==")]
             if name in META_PACKAGES:
                 continue
-            if name not in repositories or not (PKG_DEFS / name).exists():
+            if name not in repositories or get_recipe_name(name) is None:
                 print(f"WARNING: {name} has no recipe in pkg_defs, skipping")
                 continue
             if not version:
-                version = get_latest_release(repositories[name])
+                version = get_latest_release(repositories[name]).lstrip("vV")
             pinned[name] = version
     return pinned
 
@@ -189,7 +216,8 @@ def main():
     if not args.dry_run and "GITHUB_API_TOKEN" not in os.environ:
         sys.exit("GITHUB_API_TOKEN environment variable is not defined")
 
-    pinned = get_pinned_packages(args.meta or ["ska3-flight", "ska3-aca"])
+    repositories = get_repositories()
+    pinned = get_pinned_packages(args.meta or ["ska3-flight", "ska3-aca"], repositories)
     extras = dict(extra.split("==") for extra in args.extra)
     pinned.update(extras)
     if args.package:
@@ -211,9 +239,11 @@ def main():
         if (name, version) in existing:
             status[name] = "in channel"
             continue
-        print(f"{name} {version}")
+        recipe = get_recipe_name(name)
+        tag = get_tag(repositories.get(name), version)
+        print(f"{recipe} {tag}")
         # packages given with --extra are not Ska packages and do not need ska_helpers/testr
-        dispatch_build(repo, name, version, args, install_ska_helpers=name not in extras)
+        dispatch_build(repo, recipe, tag, args, install_ska_helpers=name not in extras)
         status[name] = "would dispatch" if args.dry_run else "dispatched"
 
     print()
