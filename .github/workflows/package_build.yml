@@ -173,11 +173,6 @@ jobs:
     - name: Env List
       if: ${{ matrix.config.noarch_builder || !inputs.noarch }}
       run: conda list
-    - name: Set up Visual Studio shell (Windows)
-      if: ${{ matrix.config.windows && !inputs.noarch }}
-      uses: egor-tensin/vs-shell@v2
-      with:
-        arch: x64
     - name: Set repository and tag variables
       if: ${{ matrix.config.noarch_builder || !inputs.noarch }}
       run: |
