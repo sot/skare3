@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -38,8 +39,14 @@ def get_parser():
     return parser
 
 
+def get_conda():
+    # the conda executable, not the shell function or conda.bat, which subprocess cannot run
+    # on Windows
+    return os.environ.get("CONDA_EXE", "conda")
+
+
 def get_subdir():
-    info = json.loads(subprocess.check_output(["conda", "info", "--json"]))
+    info = json.loads(subprocess.check_output([get_conda(), "info", "--json"]))
     return info["platform"]
 
 
@@ -65,11 +72,15 @@ def main():
     subdir = args.subdir or get_subdir()
     specs = get_specs(subdir)
     channel = SKA_CONDA_URL.format(password=os.environ["CONDA_PASSWORD"], channel=args.ska_channel)
-    cmd = ["conda", "install", "--yes", "--override-channels", "-c", channel, "-c", "conda-forge"]
+    cmd = [get_conda(), "install", "--yes", "--prefix", sys.prefix, "--override-channels"]
+    cmd += ["-c", channel, "-c", "conda-forge"]
     cmd += ["--strict-channel-priority"]
     if args.dry_run:
         cmd += ["--dry-run"]
-    print(f"Installing {len(specs)} packages for {subdir} from {args.ska_channel} and conda-forge")
+    print(
+        f"Installing {len(specs)} packages for {subdir} into {sys.prefix},"
+        f" from {args.ska_channel} and conda-forge"
+    )
     env = dict(os.environ, CONDA_SUBDIR=subdir) if args.subdir else None
     subprocess.run(cmd + specs, check=True, env=env)
 
