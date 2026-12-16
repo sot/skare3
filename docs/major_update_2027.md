@@ -59,3 +59,46 @@ Branched from `b5708bd` (merge of 2026.16).
 - `ska_builder.py`: default `--python 3.14`, `--numpy 2.5`.
 - `pkg_defs/ska3-core-latest/base_environment.yml`: `python=3.14`.
 - `pkg_defs/ska3-core-latest/meta.yaml`, `pkg_defs/ska3-flight-latest/meta.yaml`: version 2027.0.
+
+## Phase 2: build Ska packages into claudius
+
+### sherpa
+
+conda-forge's `sherpa` is the particle-physics event generator, not CXC Sherpa, and the official
+channel (https://cxc.cfa.harvard.edu/conda/sherpa) has 4.19.0 only up to py3.13. We build CXC
+sherpa 4.19.0 ourselves. Since 4.19 sherpa builds with meson-python, so `pkg_defs/sherpa` follows
+upstream's `recipes/conda`: host gets pip, meson, meson-python, pkg-config, fftw; build.sh uses
+`pip install --no-build-isolation --no-deps` and removes the `wcs*.h` headers; import tests added.
+Default meson options build sherpa's own group/stk/region/wcssubs and no XSPEC, so no CIAO
+dependencies.
+
+Local test build on osx-arm64 (the conda_build_config sysroot `/opt/MacOSX11.0.sdk` is overridden
+with the local SDK):
+
+```
+printf 'CONDA_BUILD_SYSROOT:\n  - %s\n' "$(xcrun --show-sdk-path)" > local_sysroot.yaml
+SKA_PKG_VERSION=4.19.0 conda-build pkg_defs/sherpa --python 3.14 --numpy 2.5 \
+  -m pkg_defs/sherpa/conda_build_config.yaml -m local_sysroot.yaml \
+  --override-channels -c conda-forge --output-folder out --no-anaconda-upload
+```
+
+### build_all_packages.py
+
+Dispatches `build-package` for every Ska package in ska3-flight and ska3-aca. Versions are pinned
+in the meta-packages; unpinned non-FSDS packages get their latest release. ska_helpers and testr
+go first, and packages already in the channel are skipped:
+
+```
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --dry-run
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --bootstrap-only
+# once ska_helpers and testr are in claudius:
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --skip-bootstrap
+```
+
+`install_ska_helpers` is false only for ska_helpers and testr themselves. Last year's script had
+it the other way round.
+
+2026-12-15 result: `sherpa-4.19.0-py314h5410ce1_0.conda` (osx-arm64) built and passed its tests:
+imports of stk, group and sherpa.astro.ui, and `sherpa_smoke` (6 of 7 skipped because the optional
+extras are not installed). Depends: fftw, libcxx, numpy >=2.5.5,<3, pytest, python 3.14,
+setuptools, six. No CIAO or HEP packages.

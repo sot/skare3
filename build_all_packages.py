@@ -1,0 +1,189 @@
+#!/usr/bin/env python
+"""
+Dispatch builds of all Ska packages in the given meta-packages into one conda channel.
+
+This is used for major updates, when every package is rebuilt for a new Python version. It
+triggers the ``build-package`` workflow in sot/skare3 once per package, using the versions pinned
+in the meta-package recipes. ska_helpers and testr are built first because other packages need
+them at build time. Packages already in the output channel are skipped.
+
+Example::
+
+    python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --dry-run
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+from skare3_tools import github, packages
+
+PKG_DEFS = Path(__file__).parent / "pkg_defs"
+CONDA_URL = "https://ska:{password}@cxc.cfa.harvard.edu/mta/ASPECT/ska3-conda/{channel}"
+SUBDIRS = ["noarch", "linux-64", "osx-arm64", "win-64"]
+
+# these are needed to build other packages, so they go first
+BOOTSTRAP_PACKAGES = ["ska_helpers", "testr"]
+
+# meta-packages are built by the release workflow, not here
+META_PACKAGES = ["ska3-core", "ska3-flight", "ska3-aca", "ska3-matlab", "ska3-perl"]
+
+
+def get_parser():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--channel", required=True, help="ska3-conda channel (in and out)")
+    parser.add_argument("--skare3-branch", required=True, help="skare3 branch with the recipes")
+    parser.add_argument("--python", default="3.14", help="Python version (default=3.14)")
+    parser.add_argument("--numpy", default="2.5", help="numpy version (default=2.5)")
+    parser.add_argument(
+        "--meta",
+        action="append",
+        help="meta-package whose run requirements are built. Can be repeated. "
+        "If a package appears twice, the later meta-package wins "
+        "(default: ska3-flight, ska3-aca)",
+    )
+    parser.add_argument(
+        "--package", action="append", default=[], help="build only these packages"
+    )
+    parser.add_argument(
+        "--bootstrap-only",
+        action="store_true",
+        help=f"build only {', '.join(BOOTSTRAP_PACKAGES)}",
+    )
+    parser.add_argument(
+        "--skip-bootstrap",
+        action="store_true",
+        help=f"do not build {', '.join(BOOTSTRAP_PACKAGES)}",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="only print what would be done")
+    return parser
+
+
+def is_arch_specific(name):
+    """A recipe without ``noarch: python`` is built on every platform."""
+    meta = (PKG_DEFS / name / "meta.yaml").read_text()
+    return "noarch: python" not in meta
+
+
+def get_pinned_packages(meta_packages):
+    """Ska packages in the run requirements of the given meta-packages, with their versions.
+
+    Unpinned requirements (the non-FSDS packages in ska3-aca) get the repository's last tag.
+
+    :return: dict of package name -> version
+    """
+    repositories = {
+        p["package"]: p["repository"] for p in packages.get_package_list() if p["package"]
+    }
+    pinned = {}
+    for meta_package in meta_packages:
+        with open(PKG_DEFS / meta_package / "meta.yaml") as fh:
+            meta = yaml.safe_load(fh)
+        for requirement in meta["requirements"]["run"]:
+            name, _, version = [s.strip() for s in requirement.partition("==")]
+            if name in META_PACKAGES:
+                continue
+            if name not in repositories or not (PKG_DEFS / name).exists():
+                print(f"WARNING: {name} has no recipe in pkg_defs, skipping")
+                continue
+            if not version:
+                version = get_latest_release(repositories[name])
+            pinned[name] = version
+    return pinned
+
+
+def get_latest_release(repository):
+    """Tag of the latest release of a repository ("owner/name")."""
+    tag = packages.get_repository_info(repository)["last_tag"]
+    if not tag:
+        # the data store does not have every repository
+        tag = github.Repository(repository).releases(latest=True)["tag_name"]
+    return tag
+
+
+def get_channel_contents(channel):
+    """Set of (name, version) available in a ska3-conda channel, across all subdirs."""
+    url = CONDA_URL.format(password=os.environ["CONDA_PASSWORD"], channel=channel)
+    contents = set()
+    for subdir in SUBDIRS:
+        cmd = ["conda", "search", "--override-channels", "-c", url, "--subdir", subdir, "--json"]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            # conda search returns an error when the subdir is empty
+            continue
+        for name, builds in json.loads(proc.stdout).items():
+            contents.update((name, b["version"]) for b in builds)
+    return contents
+
+
+def dispatch_build(repo, name, version, args):
+    payload = {
+        "package": name,
+        "tag": version,
+        "arch": is_arch_specific(name),
+        "upload": True,
+        "with_conda_forge": True,
+        "python_version": args.python,
+        "numpy_version": args.numpy,
+        "channel_in": args.channel,
+        "channel_out": args.channel,
+        "skare3_branch": args.skare3_branch,
+        "install_ska_helpers": name not in BOOTSTRAP_PACKAGES,
+    }
+    if args.dry_run:
+        print(f"  would dispatch: {payload}")
+    else:
+        repo.dispatch_event(event_type="build-package", client_payload=payload)
+
+
+def main():
+    args = get_parser().parse_args()
+    if "CONDA_PASSWORD" not in os.environ:
+        sys.exit("CONDA_PASSWORD environment variable is not defined")
+
+    pinned = get_pinned_packages(args.meta or ["ska3-flight", "ska3-aca"])
+    if args.package:
+        pinned = {name: pinned[name] for name in args.package}
+    if args.bootstrap_only:
+        pinned = {name: pinned[name] for name in BOOTSTRAP_PACKAGES if name in pinned}
+    if args.skip_bootstrap:
+        pinned = {name: pinned[name] for name in pinned if name not in BOOTSTRAP_PACKAGES}
+
+    order = [name for name in BOOTSTRAP_PACKAGES if name in pinned]
+    order += sorted(name for name in pinned if name not in BOOTSTRAP_PACKAGES)
+
+    existing = get_channel_contents(args.channel)
+    repo = github.Repository("sot/skare3")
+
+    status = {}
+    for name in order:
+        version = pinned[name]
+        if (name, version) in existing:
+            status[name] = "in channel"
+            continue
+        print(f"{name} {version}")
+        dispatch_build(repo, name, version, args)
+        status[name] = "would dispatch" if args.dry_run else "dispatched"
+
+    print()
+    print(f"{'package':30s} {'version':15s} {'arch':5s} status")
+    for name in order:
+        arch = "yes" if is_arch_specific(name) else "no"
+        print(f"{name:30s} {pinned[name]:15s} {arch:5s} {status[name]}")
+
+    bootstrap_pending = [
+        n for n in BOOTSTRAP_PACKAGES if status.get(n) in ("dispatched", "would dispatch")
+    ]
+    if bootstrap_pending and len(order) > len(bootstrap_pending):
+        print(
+            f"\nNOTE: {', '.join(bootstrap_pending)} not yet in the channel. Other builds that "
+            "need them will fail; consider --bootstrap-only first, then --skip-bootstrap."
+        )
+
+
+if __name__ == "__main__":
+    main()
