@@ -350,3 +350,24 @@ EOF
   these two. Plan: rebuild these two on linux with the recipe fixes, keeping `gsl 2.7` and
   `cfitsio 4.5.0` in host so the existing perl-pdl and perl-astro-fits-cfitsio-simple builds still
   work.
+
+### 2026-12-16: conda_meta.yml verification against the local solve
+
+- Run 49871858200 (staged install with `install_from_scratch.py`): on linux and osx it installed
+  conda-forge's `sherpa` 3.0.0 (particle physics) instead of ours, bringing compilers, cmake,
+  lhapdf, hepmc3 and `pyhepmc3` from PyPI. conda_meta.yml adds conda-forge after the Ska
+  channel, so conda-forge has priority, and `install_from_scratch.py` installs only quaternion
+  explicitly from the Ska channel. The staged install also gave python 3.14.7 and hdf5 1.14.6.
+- New `pkg_defs/ska3-core-latest/install_from_meta.py` (selectors shared with solve_latest.py in
+  `recipe_selectors.py`) installs exactly the pins of `pkg_defs/ska3-core` and
+  `pkg_defs/ska3-flight`: Ska channel first, conda-forge second, strict priority.
+- Master: 951fbe7 "conda_meta workflow: from_meta payload flag" runs it instead of the staged
+  install; 9c0a988 "conda_meta workflow: conda-build in base env" (as package_build.yml, else
+  `conda build` is not found on Windows).
+- Run 49890561622 (`"from_meta": true, "skip_perl": true`, skare3_branch 2027.0-branch):
+  linux 610, osx 572, win 528 packages, identical to the local solve; no PyPI packages. The
+  regenerated ska3-core is identical to the committed one; ska3-flight differs only by the
+  missing `ska3-core` line (`--include ska3-core` does nothing). The Windows metapackage build
+  failed before 9c0a988.
+- HDF5 2.2.0 (new) and 1.14.6 (2026 flight): files written, appended and read across versions
+  with pytables and h5py, no problems found. Still to check with real kadi and cheta files.
