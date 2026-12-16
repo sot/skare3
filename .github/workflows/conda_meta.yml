@@ -35,7 +35,17 @@ jobs:
           repository: sot/skare3
           ref: ${{ github.event.client_payload.skare3_branch }}
           path: skare3
+      - name: ska3-core and ska3-flight from meta.yaml
+        if: ${{ github.event.client_payload.from_meta }}
+        shell: bash -l -e {0}
+        run: |
+          # install exactly the pins in pkg_defs/ska3-core and pkg_defs/ska3-flight
+          conda install -y pyyaml
+          python ./skare3/pkg_defs/ska3-core-latest/install_from_meta.py --ska-channel ${{ github.event.client_payload.channel }}
+          conda list --json > ska3-core-${ARCH}.json
+          conda list --json > ska3-flight-${ARCH}.json
       - name: ska3-core
+        if: ${{ !github.event.client_payload.from_meta }}
         shell: bash -l -e {0}
         run: |
           conda info
@@ -46,6 +56,7 @@ jobs:
           python ./skare3/pkg_defs/ska3-core-latest/install_from_scratch.py --ska-channel ${{ github.event.client_payload.channel }}
           conda list --json > ska3-core-${ARCH}.json
       - name: ska3-flight
+        if: ${{ !github.event.client_payload.from_meta }}
         shell: bash -l -e {0}
         run: |
           conda info
