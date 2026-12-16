@@ -151,3 +151,30 @@ python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --
 
 All 65 dispatches accepted around 05:35 UTC. They queue on the sot/skare3 runners (4 jobs per
 package).
+
+### 2026-12-16: results of the 65 builds
+
+59 succeeded, 6 failed. When one platform fails, the upload job is skipped, so a failed package
+is missing from claudius on every platform.
+
+| package | run | platform | cause |
+|---|---|---|---|
+| backstop_history | 49727810129 | linux (first to fail) | tag is `v3.2.1`, the driver sent `3.2.1` |
+| Quaternion | 49727828592 | linux | recipe dir is `pkg_defs/Quaternion`, the driver sent `quaternion` (macOS and Windows ignore case) |
+| obc_rate_noise_plots | 49727824895 | macOS Intel | network timeout reaching cxc and anaconda.org (transient) |
+| chandra_time | 49727813032 | Windows | `The input line is too long.` when conda-build activates the compiler |
+| ska_numpy | 49727836302 | Windows | same |
+| xija | 49727847635 | Windows | same |
+
+Driver fixes (commit "build_all_packages.py: recipe names from git, tags with v prefix"): the
+recipe directory name comes from `git ls-tree`, because the macOS checkout can differ in case
+from git, and the tag is the repository's release tag whose version matches, `v` prefix included.
+
+The Windows failure hits exactly the three recipes that use `{{ compiler(...) }}`; other
+arch-specific packages build fine on Windows. Last good compiled Windows build: xija 4.37.0
+win-64, 2026-04-06. Since then package_build.yml changed in 9227038, cfe4877 and c0f6722
+(May–July 2026), and the runner image and conda-forge's `vs2022_win-64` activation have changed
+too. The pwsh build step also logs `EnvironmentNameNotFound: conda-build` before building.
+Suspect: the `egor-tensin/vs-shell` step already puts the VS environment on PATH, and
+`vs2022_win-64` adds it again, so PATH goes past cmd.exe's 8191-character limit. To be tested
+in sot/test-actions.
