@@ -287,13 +287,13 @@ libllvm21 go away, nothing else changes on any platform.
 Same commands as the combine-arch job of `conda_meta.yml`, on the local solve's JSON files:
 
 ```
-python combine_arch_meta.py --name ska3-core --version 2027.0rc1 \
+python combine_arch_meta.py --name ska3-core --version 2027.0 \
     --out pkg_defs/ska3-core/meta.yaml \
     --env linux=solve/ska3-flight-ubuntu.json \
     --env osx=solve/ska3-flight-macos.json \
     --env win=solve/ska3-flight-windows.json \
     --not-in pkg_defs/ska3-flight-latest/meta.yaml --exclude ska3-flight
-python combine_arch_meta.py --name ska3-flight --version 2027.0rc1 \
+python combine_arch_meta.py --name ska3-flight --version 2027.0 \
     --out pkg_defs/ska3-flight/meta.yaml \
     --env linux=solve/ska3-flight-ubuntu.json \
     --env osx=solve/ska3-flight-macos.json \
@@ -302,6 +302,10 @@ python combine_arch_meta.py --name ska3-flight --version 2027.0rc1 \
 ```
 
 `--include ska3-core` does nothing, because ska3-core is not in the environment, so
-`ska3-core ==2027.0rc1` was added to ska3-flight by hand (last year too: 4747f19).
+`ska3-core ==2027.0` was added to ska3-flight by hand (last year too: 4747f19).
 ska3-core goes from 573 to 595 packages. ska3-flight gains ska_parsecm, which was in
 ska3-flight-latest but missing from ska3-flight.
+
+The meta.yaml files carry the final version (2027.0), never an rc version: for an rc, the build
+replaces it (`ska_builder.py --ska3-overwrite-version`, which rewrites both `version:` and
+`ska3-* ==` dependencies), so the final release needs no edit.

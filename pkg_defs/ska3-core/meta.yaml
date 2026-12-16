@@ -1,7 +1,7 @@
 ---
 package:
   name: ska3-core
-  version: 2027.0rc1
+  version: 2027.0
 
 requirements:
   run:
