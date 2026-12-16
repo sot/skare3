@@ -47,14 +47,14 @@ def get_opt():
                         action="store_true",
                         help="Build only architecture-specific packages")
     parser.add_argument("--python",
-                        default="3.13",
-                        help="Target version of Python (default=3.13)")
+                        default="3.14",
+                        help="Target version of Python (default=3.14)")
     parser.add_argument("--perl",
                         default="5.32.1",
                         help="Target version of Perl (default=5.32.1)")
     parser.add_argument("--numpy",
-                        default="2.3",
-                        help="Build version of NumPy (default=2.3)")
+                        default="2.5",
+                        help="Build version of NumPy (default=2.5)")
     parser.add_argument("--github-https", action="store_true", default=False,
                         help="Authenticate using basic auth and https. Default is ssh "
                         "except on Windows")
