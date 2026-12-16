@@ -227,3 +227,81 @@ python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch \
 
 Runs 49818142559, 49818139870 and 49818139090 succeeded, Windows included. The dry run now
 reports all 67 packages in claudius. Phase 2 done.
+
+## Phase 3: solve the core set
+
+### 2026-12-16: ska_parsecm, mazy, matplotlib selector
+
+- The first local solve failed: ska_parsecm (in ska3-flight-latest, not in ska3-flight) was not in
+  claudius. `build_all_packages.py` now reads ska3-flight-latest too (default `--meta`), and
+  ska_parsecm 4.0.1 was built (run 49831114163).
+- Added mazy to ska3-flight-latest (it was already in ska3-flight).
+- ska3-core-latest: `matplotlib [osx]` was missing the `#` of its selector.
+
+### 2026-12-16: local solve with solve_latest.py
+
+`pkg_defs/ska3-core-latest/solve_latest.py` solves ska3-core-latest + ska3-flight-latest +
+`base_environment.yml` + `pins.yaml` for linux-64, osx-arm64 and win-64 from one machine, with
+`conda create --dry-run --json` (libmamba solver; claudius first, then conda-forge, strict
+channel priority). Run from the Mac with the base conda (25.7.0):
+
+```
+~/miniforge3/bin/python pkg_defs/ska3-core-latest/solve_latest.py --out-dir solve
+```
+
+It writes `ska3-flight-{ubuntu,macos,windows}.json` (the input of `combine_arch_meta.py`) and
+`report.md`. The base solve takes under a minute; the blocker analysis (re-solve each held-back
+package at its latest version) took 80 minutes. `--no-blockers` skips it.
+
+`pins.yaml` sets only virtual packages: `__glibc 2.39` and `__osx 14.0`. These are arbitrary and
+gave the same solve as no constraint (see the comments there). No package pins.
+
+Result: linux-64 610, osx-arm64 572, win-64 528 packages. Same core versions on all platforms
+(numpy 2.5.5, scipy 1.18.1, matplotlib-base 3.11.2, astropy 8.0.3, pandas 3.1.2, numba 0.68.1,
+pyqt 5.15.11, qt-main 5.15.15). quaternion and sherpa come from claudius; no PyPI packages.
+
+Packages held below their latest conda-forge version:
+
+- Linux only, about 25 (icu, zstd, sqlite, libllvm23/libclang, harfbuzz/pango, libpq, gstreamer,
+  libcups, libcurl, nodejs, sip, ...): conda-forge's `qt-webengine 5.15.15` was last built for
+  linux-64 in January 2026 and pins `libcups <2.4` and `libevent <2.1.13`, which forces an older
+  `qt-main` build and its library stack. pyqtwebengine is used by aperoll
+  (`widgets/proseco_view.py`, `widgets/starcat_review.py`). Accepted: Qt5 will not get new
+  builds; the fix is the move to Qt6.
+- All platforms: conda-forge migrations still in progress (libmamba 2.10 not rebuilt for simdjson
+  5.4; openssl 4; tk 9; python-dateutil 4; libarrow for the aws-* and libprotobuf updates;
+  docutils capped by sphinx). Accepted.
+
+The report's "Ska packages in conflict" column is not reliable: compiled Ska packages (sherpa,
+xija) appear in every conflict that involves python. The Qt cause was found by reading the
+`qt-main` and `qt-webengine` dependencies directly.
+
+### 2026-12-16: ska3-core-latest cleanup
+
+Removed `hepmc2`, `lhapdf` and `libclang-cpp21.1` (linux) from ska3-core-latest: they came from
+conda-forge's `sherpa`, an unrelated particle-physics package. Re-solve: on linux these three and
+libllvm21 go away, nothing else changes on any platform.
+
+### 2026-12-16: ska3-core and ska3-flight meta.yaml generated locally
+
+Same commands as the combine-arch job of `conda_meta.yml`, on the local solve's JSON files:
+
+```
+python combine_arch_meta.py --name ska3-core --version 2027.0rc1 \
+    --out pkg_defs/ska3-core/meta.yaml \
+    --env linux=solve/ska3-flight-ubuntu.json \
+    --env osx=solve/ska3-flight-macos.json \
+    --env win=solve/ska3-flight-windows.json \
+    --not-in pkg_defs/ska3-flight-latest/meta.yaml --exclude ska3-flight
+python combine_arch_meta.py --name ska3-flight --version 2027.0rc1 \
+    --out pkg_defs/ska3-flight/meta.yaml \
+    --env linux=solve/ska3-flight-ubuntu.json \
+    --env osx=solve/ska3-flight-macos.json \
+    --env win=solve/ska3-flight-windows.json \
+    --in pkg_defs/ska3-flight-latest/meta.yaml --include ska3-core --build "noarch: generic"
+```
+
+`--include ska3-core` does nothing, because ska3-core is not in the environment, so
+`ska3-core ==2027.0rc1` was added to ska3-flight by hand (last year too: 4747f19).
+ska3-core goes from 573 to 595 packages. ska3-flight gains ska_parsecm, which was in
+ska3-flight-latest but missing from ska3-flight.
