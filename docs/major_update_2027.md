@@ -205,3 +205,13 @@ and its extra PATH pushes the second activation past cmd.exe's 8191-character li
 mode as conda-forge/ocaml-feedstock#200. Runner image: windows-2022 20261207.389.
 
 Fix (master): remove the "Set up Visual Studio shell (Windows)" step from package_build.yml.
+
+### 2026-12-16: same failure on master with last year's settings
+
+Dispatched `build-package` for xija 4.37.0 with master's defaults (python 3.13, numpy 2.3,
+channel test, upload false). Run 49806041886: linux and both macOS jobs succeed, Windows fails
+with `The input line is too long.` So the failure is not specific to py3.14 or claudius: master's
+Windows builds of compiled packages are broken today.
+
+Fix committed on local master (c8e85d4 "package_build workflow: remove vs-shell step"), not
+pushed yet.
