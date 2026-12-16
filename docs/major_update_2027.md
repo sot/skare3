@@ -135,3 +135,10 @@ sherpa was built: ska_helpers was not in claudius yet. The driver had sent
 
 Follow-up for master: in that step `if [ !$err ]` is always true, so it tries to install even when
 `conda search` found nothing. It should be `if [ $err -eq 0 ]`.
+
+### 2026-12-16: bootstrap packages and sherpa in claudius
+
+Runs 49726220659, 49726223218 and 49726651167 succeeded. claudius now has ska_helpers 0.20.1
+(noarch), testr 4.14.0 (linux-64, osx-arm64, osx-64, win-64) and sherpa 4.19.0 py314 (linux-64,
+osx-arm64, osx-64; Windows skipped by the recipe). sherpa's linux dependencies: fftw, libgcc,
+libstdcxx, numpy >=2.5.5,<3, pytest, python 3.14, setuptools, six.
