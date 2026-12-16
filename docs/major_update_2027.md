@@ -188,3 +188,20 @@ python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch \
 
 Runs 49801947020, 49801947039 and 49801948729 succeeded. 64 of 67 packages are in claudius; still
 missing: chandra_time, ska_numpy and xija (Windows compiler failure).
+
+### 2026-12-16: Windows compiler failure confirmed in sot/test-actions
+
+Added `.github/workflows/test_windows_compiler.yml` to sot/test-actions (workflow_dispatch; the
+Windows steps of package_build.yml, building xija 4.37.0 from claudius with and without the
+`egor-tensin/vs-shell` step; no upload). Run 49803945070:
+
+| vs-shell | PATH length before build | result |
+|---|---|---|
+| yes | 5320 characters, 112 entries | `The input line is too long.` |
+| no | 3117 characters, 83 entries | built `xija-4.37.0-py314_0.conda`; `core_1.cp314-win_amd64.pyd` compiled with MSVC 14.44 via `vs2022_win-64` |
+
+conda-build's `vs2022_win-64` activation runs vcvars64 itself, so the vs-shell step is redundant
+and its extra PATH pushes the second activation past cmd.exe's 8191-character limit. Same failure
+mode as conda-forge/ocaml-feedstock#200. Runner image: windows-2022 20261207.389.
+
+Fix (master): remove the "Set up Visual Studio shell (Windows)" step from package_build.yml.
