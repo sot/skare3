@@ -7,8 +7,10 @@ triggers the ``build-package`` workflow in sot/skare3 once per package, using th
 in the meta-package recipes. ska_helpers and testr are built first because other packages need
 them at build time. Packages already in the output channel are skipped.
 
-Example::
+Dispatching needs a GitHub token with write access to sot/skare3 in GITHUB_API_TOKEN
+(skare3_tools ignores GITHUB_TOKEN). Example::
 
+    export GITHUB_API_TOKEN=$(gh auth token)
     python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --dry-run
 """
 
@@ -48,6 +50,13 @@ def get_parser():
     )
     parser.add_argument(
         "--package", action="append", default=[], help="build only these packages"
+    )
+    parser.add_argument(
+        "--extra",
+        action="append",
+        default=[],
+        metavar="NAME==VERSION",
+        help="also build this package, which is not in the meta-packages (e.g. sherpa==4.19.0)",
     )
     parser.add_argument(
         "--bootstrap-only",
@@ -120,7 +129,23 @@ def get_channel_contents(channel):
     return contents
 
 
-def dispatch_build(repo, name, version, args):
+# Defaults of the build-package workflow (build_package.yml on master). GitHub accepts at most
+# 10 properties in a dispatch payload, so properties equal to the default are left out.
+PAYLOAD_DEFAULTS = {
+    "arch": False,
+    "install_ska_helpers": True,
+    "upload": False,
+    "with_conda_forge": False,
+    "python_version": "3.13",
+    "numpy_version": "2.3",
+    "channel_in": "test",
+    "channel_out": "test",
+    "skare3_branch": "master",
+}
+MAX_PAYLOAD_PROPERTIES = 10
+
+
+def get_payload(name, version, args):
     payload = {
         "package": name,
         "tag": version,
@@ -134,18 +159,40 @@ def dispatch_build(repo, name, version, args):
         "skare3_branch": args.skare3_branch,
         "install_ska_helpers": name not in BOOTSTRAP_PACKAGES,
     }
+    payload = {
+        key: value
+        for key, value in payload.items()
+        if key not in PAYLOAD_DEFAULTS or value != PAYLOAD_DEFAULTS[key]
+    }
+    if len(payload) > MAX_PAYLOAD_PROPERTIES:
+        # Only packages built without ska_helpers get here (ska_helpers, testr, sherpa).
+        # They have no Ska dependencies, so the build environment can come from the default
+        # input channel.
+        del payload["channel_in"]
+    return payload
+
+
+def dispatch_build(repo, name, version, args):
+    payload = get_payload(name, version, args)
     if args.dry_run:
         print(f"  would dispatch: {payload}")
-    else:
-        repo.dispatch_event(event_type="build-package", client_payload=payload)
+        return
+    response = repo.dispatch_event(event_type="build-package", client_payload=payload)
+    if response and "message" in response:
+        raise RuntimeError(f"dispatch of {name} {version} failed: {response['message']}")
 
 
 def main():
     args = get_parser().parse_args()
     if "CONDA_PASSWORD" not in os.environ:
         sys.exit("CONDA_PASSWORD environment variable is not defined")
+    if not args.dry_run and "GITHUB_API_TOKEN" not in os.environ:
+        sys.exit("GITHUB_API_TOKEN environment variable is not defined")
 
     pinned = get_pinned_packages(args.meta or ["ska3-flight", "ska3-aca"])
+    for extra in args.extra:
+        name, version = [part.strip() for part in extra.split("==")]
+        pinned[name] = version
     if args.package:
         pinned = {name: pinned[name] for name in args.package}
     if args.bootstrap_only:

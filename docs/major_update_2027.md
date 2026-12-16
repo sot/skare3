@@ -102,3 +102,26 @@ it the other way round.
 imports of stk, group and sherpa.astro.ui, and `sherpa_smoke` (6 of 7 skipped because the optional
 extras are not installed). Depends: fftw, libcxx, numpy >=2.5.5,<3, pytest, python 3.14,
 setuptools, six. No CIAO or HEP packages.
+
+### 2026-12-16: first dispatches
+
+The first attempt silently did nothing, for two reasons:
+- skare3_tools ignores `GITHUB_TOKEN` and needs `GITHUB_API_TOKEN`. It does not raise on HTTP
+  errors, so `dispatch_event` returned an error dict that nobody looked at.
+- GitHub now rejects `repository_dispatch` payloads with more than 10 top-level properties
+  (422). Last year's payload had 11.
+
+`build_all_packages.py` now leaves out properties equal to the `build_package.yml` defaults.
+When a payload still has more than 10 (ska_helpers/testr/sherpa, built with
+`install_ska_helpers: false`), it also leaves out `channel_in`, so the build env comes from
+`test`. Those packages have no Ska dependencies. The script raises when a dispatch fails, and
+`--extra NAME==VERSION` builds packages outside the meta-packages.
+
+```
+export GITHUB_API_TOKEN=$(gh auth token)
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --bootstrap-only
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --package sherpa --extra sherpa==4.19.0
+```
+
+Follow-up for master after 2027.1: fold `channel_in`/`channel_out` into one payload property in
+`build_package.yml` to free up room.
