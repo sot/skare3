@@ -52,7 +52,7 @@ jobs:
           python ./skare3/pkg_defs/ska3-flight-latest/install_from_scratch.py --ska-channel ${{ github.event.client_payload.channel }}
           conda list --json > ska3-flight-${ARCH}.json
       - name: ska3-perl
-        if: ${{ matrix.os != 'windows' }}
+        if: ${{ matrix.os != 'windows' && !github.event.client_payload.skip_perl }}
         shell: bash -l -e {0}
         run: |
           conda list
@@ -120,6 +120,7 @@ jobs:
             --include ska3-core \
             --build "noarch: generic"
       - name: ska3-perl
+        if: ${{ !github.event.client_payload.skip_perl }}
         run: |
           ./skare3/combine_arch_meta.py --name ska3-perl --version ${SKA3_VERSION} \
             --out pkg_defs/ska3-perl/meta.yaml \
@@ -198,17 +199,24 @@ jobs:
         run: |
           cp ./pkg_defs/ska3-core/meta.yaml ./skare3/pkg_defs/ska3-core/meta.yaml
           cp ./pkg_defs/ska3-flight/meta.yaml ./skare3/pkg_defs/ska3-flight/meta.yaml
-          cp ./pkg_defs/ska3-perl/meta.yaml ./skare3/pkg_defs/ska3-perl/meta.yaml
+          if [ -f ./pkg_defs/ska3-perl/meta.yaml ]; then
+            cp ./pkg_defs/ska3-perl/meta.yaml ./skare3/pkg_defs/ska3-perl/meta.yaml
+          fi
       - name: Build ska3-flight
         shell: bash -l -e {0}
         working-directory: ./skare3
         run: >
           python ./ska_builder.py ska3-flight --tag ${{ github.event.client_payload.skare3_branch }}
-      - name: Build ska3-core and ska3-perl
+      - name: Build ska3-core
         shell: bash -l -e {0}
         working-directory: ./skare3
         run: |
           python ./ska_builder.py ska3-core --tag ${{ github.event.client_payload.skare3_branch }}
+      - name: Build ska3-perl
+        if: ${{ !github.event.client_payload.skip_perl }}
+        shell: bash -l -e {0}
+        working-directory: ./skare3
+        run: |
           python ./ska_builder.py ska3-perl --tag ${{ github.event.client_payload.skare3_branch }}
       - name: Gather packages
         shell: bash -l -e {0}
