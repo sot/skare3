@@ -215,3 +215,15 @@ Windows builds of compiled packages are broken today.
 
 Fix committed on local master (c8e85d4 "package_build workflow: remove vs-shell step"), not
 pushed yet.
+
+### 2026-12-16: compiled packages rebuilt, all packages in claudius
+
+After c8e85d4 ("package_build workflow: remove vs-shell step") was pushed to master:
+
+```
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch \
+    --package chandra_time --package ska_numpy --package xija
+```
+
+Runs 49818142559, 49818139870 and 49818139090 succeeded, Windows included. The dry run now
+reports all 67 packages in claudius. Phase 2 done.
