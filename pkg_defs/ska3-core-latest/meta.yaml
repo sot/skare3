@@ -36,7 +36,7 @@ requirements:
    - line_profiler
    - lxml
    - mamba
-   - matplotlib [osx]
+   - matplotlib  # [osx]
    - matplotlib-base
    - mkl  # [linux or win]
    - mpld3

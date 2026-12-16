@@ -25,6 +25,7 @@ requirements:
     - hopper
     - kadi
     - maude
+    - mazy
     - mica
     - parse_cm
     - proseco

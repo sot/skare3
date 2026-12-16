@@ -1,0 +1,28 @@
+# Constraints for solving ska3-core and ska3-flight, read by solve_latest.py.
+# Every entry needs a reason. Remove an entry as soon as its reason no longer holds.
+
+python: "3.14"
+
+# Virtual packages for each platform. They limit which builds the solver can pick.
+virtual_packages:
+  linux-64:
+    # Not a constraint: a linux solve from another OS needs some glibc, and this is the one of
+    # the ubuntu-latest runner (24.04) used by conda_meta.yml. Lower it only if a deployment
+    # machine needs it.
+    __glibc: "2.39"
+  osx-arm64:
+    # Oldest macOS in use. In 2027.0, 13.0 held back 31 packages (python 3.14.11, sqlite, icu,
+    # ...); 14.0 gave the same solve as no constraint at all.
+    __osx: "14.0"
+  win-64: {}
+
+# Extra specs added to the solve, with the reason for each.
+pins: []
+  # - spec: "numba <0.70"
+  #   reason: example
+
+# Packages that must come from the Ska channel. The solve lists the Ska channel first with
+# strict channel priority; solve_latest.py fails if any of these comes from elsewhere.
+from_ska_channel:
+  quaternion: conda-forge has an unrelated package with the same name
+  sherpa: conda-forge's sherpa is the particle-physics event generator, not CXC Sherpa
