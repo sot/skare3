@@ -125,3 +125,13 @@ python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --
 
 Follow-up for master after 2027.1: fold `channel_in`/`channel_out` into one payload property in
 `build_package.yml` to free up room.
+
+### 2026-12-16: sherpa redispatched
+
+The first sherpa run failed on linux in package_build.yml's "Install ska_helpers" step, before
+sherpa was built: ska_helpers was not in claudius yet. The driver had sent
+`install_ska_helpers: true` (left out as the default). Now `--extra` packages get
+`install_ska_helpers: false`. Cancelled run 49726272907 and redispatched.
+
+Follow-up for master: in that step `if [ !$err ]` is always true, so it tries to install even when
+`conda search` found nothing. It should be `if [ $err -eq 0 ]`.
