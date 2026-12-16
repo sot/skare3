@@ -142,3 +142,12 @@ Runs 49726220659, 49726223218 and 49726651167 succeeded. claudius now has ska_he
 (noarch), testr 4.14.0 (linux-64, osx-arm64, osx-64, win-64) and sherpa 4.19.0 py314 (linux-64,
 osx-arm64, osx-64; Windows skipped by the recipe). sherpa's linux dependencies: fftw, libgcc,
 libstdcxx, numpy >=2.5.5,<3, pytest, python 3.14, setuptools, six.
+
+### 2026-12-16: dispatch the remaining 65 packages
+
+```
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch --skip-bootstrap
+```
+
+All 65 dispatches accepted around 05:35 UTC. They queue on the sot/skare3 runners (4 jobs per
+package).
