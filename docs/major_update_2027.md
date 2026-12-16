@@ -178,3 +178,13 @@ too. The pwsh build step also logs `EnvironmentNameNotFound: conda-build` before
 Suspect: the `egor-tensin/vs-shell` step already puts the VS environment on PATH, and
 `vs2022_win-64` adds it again, so PATH goes past cmd.exe's 8191-character limit. To be tested
 in sot/test-actions.
+
+### 2026-12-16: rebuilt backstop_history, Quaternion, obc_rate_noise_plots
+
+```
+python build_all_packages.py --channel claudius --skare3-branch 2027.0-branch \
+    --package backstop_history --package quaternion --package obc_rate_noise_plots
+```
+
+Runs 49801947020, 49801947039 and 49801948729 succeeded. 64 of 67 packages are in claudius; still
+missing: chandra_time, ska_numpy and xija (Windows compiler failure).
