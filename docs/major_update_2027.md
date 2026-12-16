@@ -309,3 +309,44 @@ ska3-flight-latest but missing from ska3-flight.
 The meta.yaml files carry the final version (2027.0), never an rc version: for an rc, the build
 replaces it (`ska_builder.py --ska3-overwrite-version`, which rewrites both `version:` and
 `ska3-* ==` dependencies), so the final release needs no edit.
+
+### 2026-12-16: 2027.0rc1
+
+- GitHub release `2027.0rc1` (prerelease, target `2027.0-branch`, title "ska3-flight 2027.0rc1").
+  Run 49862822580 failed at sanity_check: `skare3-release-check` requires a pull request titled
+  `2027.0` from `sot:2027.0-branch` (open, for a prerelease). Opened draft PR #1752 "2027.0" (last
+  year: #1616, closed unmerged) and re-ran: success. The release builds every `pkg_defs/ska3-*`
+  package whose version is 2027.0 (ska3-core, ska3-flight, ska3-core-latest, ska3-flight-latest);
+  ska3-perl (2026.14) is not built. The regression job is disabled on this branch.
+
+### 2026-12-16: conda_meta.yml fixes (master)
+
+- 24f7bbb "conda_meta workflow: skip_perl payload flag": with `"skip_perl": true` in the payload,
+  the ska3-perl install, combine and build steps are skipped.
+- b5bc229 "conda_meta workflow: python 3.12 in combine step": `actions/setup-python` no longer
+  finds Python 3.9 on ubuntu-latest (run 49863110663 failed there after all three installs
+  succeeded).
+
+Dispatch:
+
+```
+gh api -X POST repos/sot/skare3/dispatches --input - <<EOF
+{"event_type": "conda-meta-yaml", "client_payload": {"version": "2027.0rc1",
+ "skare3_branch": "2027.0rc1", "channel": "claudius", "python_version": "3.14", "skip_perl": true}}
+EOF
+```
+
+### 2026-12-16: perl packages
+
+- The existing ska3-perl 2026.14 cannot be reused: it pins exact versions of last year's shared
+  libraries (e.g. `expat 2.7.3`).
+- ska3-perl-latest from the flight channel solves with the new set on osx-arm64 as is. On linux-64
+  it fails because of two recipes in sot/skare3-static:
+  - `perl-extended-deps` lists `blas` and `mkl_fft` (unused; its .so files link only OpenSSL).
+    conda-forge's newest `blas-devel` (MKL) requires `mkl-devel 2026.1`, the core has
+    `mkl 2026.2.1`.
+  - `perl-astro-fits-cfitsio` requires `zlib ==1.3.1`.
+  Everything else that fails (perl-pdl, perl-chandra-time, perl-ska-*, ...) fails only through
+  these two. Plan: rebuild these two on linux with the recipe fixes, keeping `gsl 2.7` and
+  `cfitsio 4.5.0` in host so the existing perl-pdl and perl-astro-fits-cfitsio-simple builds still
+  work.
