@@ -371,3 +371,20 @@ EOF
   failed before 9c0a988.
 - HDF5 2.2.0 (new) and 1.14.6 (2026 flight): files written, appended and read across versions
   with pytables and h5py, no problems found. Still to check with real kadi and cheta files.
+
+### 2026-12-16: perl packages in claudius-perl
+
+- Javier, kady: rebuilt `perl-extended-deps` (build 4) and `perl-astro-fits-cfitsio` (build 1) from
+  sot/skare3-static; the other perl packages were copied from hope-perl into claudius-perl.
+  `ska3-perl-latest` itself is not in claudius-perl yet.
+- Local dry-run solve (2027.0 core and flight pins + ska3-perl-latest requirements; claudius,
+  claudius-perl, conda-forge, strict priority) fails on linux-64 and osx-arm64: the copied
+  `perl-io-tty 1.20` build 1 requires `zlib ==1.3.1`, while the core has zlib 1.3.2 (sqlite and
+  others require libzlib >=1.3.2).
+- With that pin removed in a local copy of the claudius-perl repodata, both subdirs solve (linux
+  644, osx 582 packages) and no core or flight pin changes. The perl-only additions (cos7 sysroot,
+  watch_cron_logs 4.2.1 linux / 4.2.2 osx) are the same as in ska3-perl 2026.14.
+- To do: rebuild `perl-io-tty` with `zlib` unpinned (host and run), build 2, on linux-64 and
+  osx-arm64; copy `ska3-perl-latest 2025.1` from hope-perl. The conda_meta workflow adds only the
+  payload channel and conda-forge; last year the perl packages and ska3-perl-latest were also in
+  the hope channel.
