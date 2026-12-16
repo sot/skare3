@@ -160,7 +160,7 @@ is missing from claudius on every platform.
 | package | run | platform | cause |
 |---|---|---|---|
 | backstop_history | 49727810129 | linux (first to fail) | tag is `v3.2.1`, the driver sent `3.2.1` |
-| Quaternion | 49727828592 | linux | recipe dir is `pkg_defs/Quaternion`, the driver sent `quaternion` (macOS and Windows ignore case) |
+| Quaternion | 49727828592 | linux | recipe dir is `pkg_defs/Quaternion`, the driver sent `quaternion` (noarch, so only the linux job builds) |
 | obc_rate_noise_plots | 49727824895 | macOS Intel | network timeout reaching cxc and anaconda.org (transient) |
 | chandra_time | 49727813032 | Windows | `The input line is too long.` when conda-build activates the compiler |
 | ska_numpy | 49727836302 | Windows | same |
