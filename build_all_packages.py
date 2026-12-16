@@ -46,7 +46,8 @@ def get_parser():
         action="append",
         help="meta-package whose run requirements are built. Can be repeated. "
         "If a package appears twice, the later meta-package wins "
-        "(default: ska3-flight, ska3-aca)",
+        "(default: ska3-flight-latest, ska3-flight, ska3-aca). ska3-flight-latest adds the "
+        "packages ska3-flight installs only as dependencies (e.g. ska_parsecm).",
     )
     parser.add_argument(
         "--package", action="append", default=[], help="build only these packages"
@@ -127,6 +128,9 @@ def get_pinned_packages(meta_packages, repositories):
                 print(f"WARNING: {name} has no recipe in pkg_defs, skipping")
                 continue
             if not version:
+                if not repositories[name]:
+                    print(f"WARNING: {name} is not pinned and has no repository, skipping")
+                    continue
                 version = get_latest_release(repositories[name]).lstrip("vV")
             pinned[name] = version
     return pinned
@@ -217,7 +221,7 @@ def main():
         sys.exit("GITHUB_API_TOKEN environment variable is not defined")
 
     repositories = get_repositories()
-    pinned = get_pinned_packages(args.meta or ["ska3-flight", "ska3-aca"], repositories)
+    pinned = get_pinned_packages(args.meta or ["ska3-flight-latest", "ska3-flight", "ska3-aca"], repositories)
     extras = dict(extra.split("==") for extra in args.extra)
     pinned.update(extras)
     if args.package:
