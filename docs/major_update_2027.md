@@ -429,3 +429,11 @@ EOF
 - Comparing the newest perl packages in flight and claudius, only perl-cxc-sysarch (and
   perl-io-tty build 3) are newer in flight. Next time: copy perl packages from flight, not from
   the previous update's perl channel.
+
+### 2026-12-17: package PRs and tracking issue
+
+- Tracking issue: sot/skare3#1753 (PRs, branch names, failures not fixed by code).
+- PRs: sot/hopper#26 (`numpy-resize`), sot/starcheck#468 and sot/razl#18 (`remove-plot-date`),
+  sot/chandra_aca#214, sot/cxotime#56, sot/xija#154 (`numpy-shape-assignment`),
+  sot/agasc#211 (`parametrize-list`), sot/mica#328 (`ocat-new-columns`).
+- Next: build these branches into the test environments, rerun testr on kady and macOS.
