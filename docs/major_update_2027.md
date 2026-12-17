@@ -437,3 +437,30 @@ EOF
   sot/chandra_aca#214, sot/cxotime#56, sot/xija#154 (`numpy-shape-assignment`),
   sot/agasc#211 (`parametrize-list`), sot/mica#328 (`ocat-new-columns`).
 - Next: build these branches into the test environments, rerun testr on kady and macOS.
+
+### 2026-12-17: ska3-perl for 2027.0rc2
+
+- Javier copied `perl-cxc-sysarch 1.1` (linux-64) and `perl-io-tty 1.20` build 3 (linux-64,
+  osx-arm64) from flight into claudius. `ska3-perl-latest 2025.1` is in claudius.
+- The ska3-perl step of `conda_meta.yml` ran `mamba install ska3-perl-latest` with conda-forge
+  first and flexible priority. A local dry run (`ska3-flight==2027.0rc1 ska3-perl-latest`) with
+  that setup takes conda-forge's `perl-io-tty 1.31` and `perl` build 10 on linux-64 and
+  osx-arm64, and conda-forge builds of gsl, cfitsio, sysroot, xorg-libxft and others on linux-64.
+  With claudius first and strict priority: linux 647, osx 585 packages, sysarch 1.1, io-tty 1.20
+  build 3, no ska3-flight pin changes.
+- Master: a7f4d36 "conda_meta workflow: ska3-perl from Ska channel, strict priority". The perl
+  packages are a closed set from the Ska channel; conda-forge only provides libraries already
+  pinned by ska3-core.
+- Dispatch (run 50143932088):
+
+```
+gh api -X POST repos/sot/skare3/dispatches --input - <<EOF
+{"event_type": "conda-meta-yaml", "client_payload": {"version": "2027.0",
+ "skare3_branch": "2027.0-branch", "channel": "claudius", "python_version": "3.14", "from_meta": true}}
+EOF
+```
+
+  All jobs succeeded, including the Windows metapackage build (fixed by 9c0a988). ska3-core and
+  ska3-flight are identical to the committed files (apart from the `ska3-core ==2027.0` line).
+  The generated `pkg_defs/ska3-perl/meta.yaml` (2027.0) is committed as is: sysarch 1.1, io-tty
+  1.20, xorg-libxft 2.3.8, same as the local strict solve; blas/mkl packages are gone.

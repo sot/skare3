@@ -1,27 +1,22 @@
 ---
 package:
   name: ska3-perl
-  version: "2026.14"
+  version: 2027.0
 
 build:
   skip: True  # [win]
 
 requirements:
   run:
-    - blas ==2.305  # [linux]
-    - blas-devel ==3.11.0  # [linux]
     - cfitsio ==4.5.0  # [linux]
-    - expat ==2.7.3
+    - expat ==2.11.0
     - gsl ==2.7  # [linux]
     - kernel-headers_linux-64 ==3.10.0  # [linux]
-    - liblapacke ==3.11.0  # [linux]
+    - libgcc-ng ==16.2.0  # [linux]
+    - libstdcxx-ng ==16.2.0  # [linux]
     - libx11-common-cos7-x86_64 ==1.6.7  # [linux]
     - libx11-cos7-x86_64 ==1.6.7  # [linux]
     - libx11-devel-cos7-x86_64 ==1.6.7  # [linux]
-    - mkl-devel ==2025.3.0  # [linux]
-    - mkl-include ==2025.3.0  # [linux]
-    - mkl-service ==2.6.1  # [linux]
-    - mkl_fft ==2.1.2  # [linux]
     - perl ==5.32.1
     - perl-app-cpanminus ==1.7048
     - perl-app-env-ascds ==0.04  # [linux]
@@ -44,7 +39,7 @@ requirements:
     - task_schedule ==4.3.0
     - watch_cron_logs ==4.2.1  # [linux]
     - watch_cron_logs ==4.2.2  # [osx]
-    - xorg-libxft ==2.3.9  # [linux]
+    - xorg-libxft ==2.3.8  # [linux]
     - xorg-xproto ==7.0.31  # [linux]
     - xtime ==1.2.2  # [linux]
     - zip ==3.0
