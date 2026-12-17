@@ -68,7 +68,10 @@ jobs:
         run: |
           conda list
           conda info
-          mamba install -y ska3-perl-latest
+          # perl packages come from the Ska channel; conda-forge only provides libraries
+          conda install -y --override-channels --strict-channel-priority \
+            -c https://ska:${{ secrets.CONDA_PASSWORD }}@cxc.cfa.harvard.edu/mta/ASPECT/ska3-conda/${{ github.event.client_payload.channel }} \
+            -c conda-forge ska3-perl-latest
           conda list --json > ska3-perl-${ARCH}.json
       - name: patches
         shell: bash -l -e {0}
