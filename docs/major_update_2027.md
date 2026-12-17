@@ -414,3 +414,18 @@ EOF
     `test_update_l1_archive`. Full message not in the logs.
   - find_attitude `test_unit_head`: not installed; it is in ska3-aca, not ska3-flight
     (find_attitude 3.6.1 is in claudius).
+
+### 2026-12-17: arc5gl failure on kady (HEAD)
+
+- In ska3-flight-2027.0rc1 on kady, `arc5gl` (and `App::Env::import("ASCDS")`) fails:
+  `bin/sysarch: line 1010: !var: unknown variable`, from `App/Env/ASCDS.pm` line 34. The same
+  commands work in ska3-flight. `IO::Pty` works in both, so perl-io-tty is not the cause.
+- Cause: claudius has `perl-cxc-sysarch 1.00` (copied from hope-perl); flight has `1.1` build 1
+  (2026-09-29), built from sot/skare3-static 83cecad "Add Rocky to sysarch" / f3d3920. hope-perl was
+  filled at the 2026.0 update and does not have later perl rebuilds.
+- flight's `perl-io-tty 1.20` build 3 is conda-forge's package (conda-forge/perl-io-tty-feedstock
+  d2c08fd), not a skare3-static build; ska3-perl pins only the version. Its files are identical to
+  the skare3-static build 1 apart from `vendor_perl` vs `site_perl`.
+- Comparing the newest perl packages in flight and claudius, only perl-cxc-sysarch (and
+  perl-io-tty build 3) are newer in flight. Next time: copy perl packages from flight, not from
+  the previous update's perl channel.
