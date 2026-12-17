@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ["ubuntu-latest", "macos-15-intel", "macos-latest", "windows-2022"]
+        os: ["ubuntu-latest", "macos-latest", "windows-2022"]
     defaults:
       run:
         shell: bash -l {0}
@@ -58,11 +58,11 @@ jobs:
       with:
         auto-update-conda: true
         miniforge-version: latest
-        python-version: "3.13"
+        python-version: "3.14"
         activate-environment: conda-build
         channels: conda-forge
     - name: Add flight channel
-      run: conda config --env --add channels https://ska:${{ secrets.CONDA_PASSWORD }}@cxc.cfa.harvard.edu/mta/ASPECT/ska3-conda/test
+      run: conda config --env --add channels https://ska:${{ secrets.CONDA_PASSWORD }}@cxc.cfa.harvard.edu/mta/ASPECT/ska3-conda/claudius
     - name: temporarily use classic solver
       run: conda config --set solver classic
     - name: Update Conda Environment
@@ -98,7 +98,6 @@ jobs:
         path: |
           builds/noarch/
           builds/linux-64/
-          builds/osx-64/
           builds/osx-arm64/
           builds/win-64/
           !builds/*/*repodata*
@@ -122,9 +121,11 @@ jobs:
           rsync -av --insecure-links package/conda-package-*/* ${CONDA_CHANNEL_DIR}
           conda index ${CONDA_CHANNEL_DIR}
         env:
-          CONDA_CHANNEL_DIR: /proj/sot/ska/www/ASPECT/ska3-conda/test
+          CONDA_CHANNEL_DIR: /proj/sot/ska/www/ASPECT/ska3-conda/claudius
 
   regression-test:
+    # disabled on 2027.0-branch: releases of the major update go to the claudius channel
+    if: false
     runs-on: head-linux
     name: Regression Tests
     needs: [sanity_check, update-channel]

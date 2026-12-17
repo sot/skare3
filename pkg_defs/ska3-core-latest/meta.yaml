@@ -1,6 +1,6 @@
 package:
   name: ska3-core-latest
-  version: 2026.7
+  version: 2027.0
 
 requirements:
   run:
@@ -36,7 +36,7 @@ requirements:
    - line_profiler
    - lxml
    - mamba
-   - matplotlib [osx]
+   - matplotlib  # [osx]
    - matplotlib-base
    - mkl  # [linux or win]
    - mpld3
@@ -90,9 +90,6 @@ requirements:
    # the following packages are added to be consistent with what is in ska3-core
    # not clear what pulls them
    - backports.zstd
-   - hepmc2  # [linux]
-   - lhapdf  # [linux]
-   - libclang-cpp21.1  # [linux]
    - libgomp  # [linux or win]
    - libopenblas  # [linux or osx]
    - pexpect

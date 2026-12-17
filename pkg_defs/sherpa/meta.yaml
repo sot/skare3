@@ -20,9 +20,14 @@ requirements:
 
   host:
     - python
+    - pip
     - numpy
+    - meson
+    - meson-python
     - setuptools
+    - pkg-config
     - six
+    - fftw
 
   run:
     - python
@@ -30,6 +35,14 @@ requirements:
     - setuptools
     - pytest
     - six
+
+test:
+  imports:
+    - stk
+    - group
+    - sherpa.astro.ui
+  commands:
+    - sherpa_smoke
 
 about:
   home: https://cxc.cfa.harvard.edu/sherpa/
