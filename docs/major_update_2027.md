@@ -388,3 +388,29 @@ EOF
   osx-arm64; copy `ska3-perl-latest 2025.1` from hope-perl. The conda_meta workflow adds only the
   payload channel and conda-forge; last year the perl packages and ska3-perl-latest were also in
   the hope channel.
+
+### 2026-12-17: full testr (HEAD and OSX), fixes on branches
+
+- Javier: full `run_testr` with ska3-flight 2027.0rc1 + ska3-perl packages from claudius, on kady
+  (Rocky, glibc 2.39) and macOS. HEAD: 72 pass, 23 fail. OSX: 64 pass, 10 skipped, 21 fail.
+- Fixed on local branches (not pushed), not yet in the tested packages:
+  - hopper `numpy-resize`: `ndarray.resize` refcheck false positive on Python 3.14 (hopper unit
+    tests, starcheck regression).
+  - starcheck and razl `remove-plot-date`: `Axes.plot_date` removed in matplotlib 3.11.
+  - chandra_aca, cxotime, xija `numpy-shape-assignment`: `.shape =` deprecated in NumPy 2.5.
+    Source of nearly all `post_check_logs` failures (acis_thermal_check, chandra_limits, cheta,
+    cxotime, maude, mica, proseco, sparkles, xija) and of razl `test_bad_fid_star_position`.
+  - With the hopper, starcheck and cxotime fixes installed in a clone of the rc1 env, the
+    starcheck regression passes on macOS.
+- External / accepted: MAUDE lacks ASVT test data (3 chandra_aca, 1 maude); kadi sklearn
+  InconsistentVersionWarning for dpa_power_model.joblib (left as is).
+- New:
+  - mica `test_cda` (5 tests, both OS): the Ocat web service added columns `irtf`, `xrism`,
+    `ixpe`; the expected column list in the test needs them.
+  - agasc: pytest `PytestRemovedIn10Warning`, `zip` passed to `parametrize` in
+    `test_agasc_healpix.py::test_get_functions_dec_order_vs_healpix`.
+  - HEAD only: `arc5gl --stdin` exits at start-up with an error from a perl `Env.pm` (line 258)
+    raised in `CXC::Archive` (arc5gl line 779); fails cheta `test_make_archive_long.sh` and mica
+    `test_update_l1_archive`. Full message not in the logs.
+  - find_attitude `test_unit_head`: not installed; it is in ska3-aca, not ska3-flight
+    (find_attitude 3.6.1 is in claudius).
